@@ -8,6 +8,8 @@ Services are reached from the n8n container at `http://host.docker.internal:5001
 `http://localhost:5678/rest/oauth2-credential/callback`
 Add your Google account as a test user. In n8n: *Credentials → New → Google Calendar OAuth2 API*, paste client id and secret, sign in.
 
+Keep the Google Cloud app in *Testing* only while you set it up. In Testing mode Google expires the login after **7 days** and every calendar tool fails with `invalid_grant`. Either sign in again in the credential when that happens, or publish the app (*Google Auth Platform → Audience → Publish app*). It stays "unverified", which is fine for your own account.
+
 **LM Studio**: *Credentials → New → OpenAI API*. Base URL `http://host.docker.internal:1234/v1`, API key anything (for example `lm-studio`). If n8n cannot reach it, switch on "Serve on Local Network" in LM Studio.
 
 ## 2. Workflows

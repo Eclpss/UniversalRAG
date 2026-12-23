@@ -93,6 +93,36 @@ def apply_weekday_fix(ranges, corrections=None):
     return out
 
 
+def apply_week_fix(ranges, message, now, phrases, corrections=None):
+    """If the message says "next week" (phrases come from config: next_week_phrases), every date must lie in
+    next week, Monday to Sunday after the current week. The model sometimes copies the right weekday from the
+    wrong week (today is a Wednesday, the customer says "Rabu minggu depan", the model picks the Wednesday
+    after next). Such a date is moved to the same weekday inside next week. Changes are listed in `corrections`."""
+    text = str(message or "").lower()
+    if not any(str(p).strip().lower() in text for p in phrases or [] if str(p).strip()):
+        return [dict(r) for r in ranges or [] if isinstance(r, dict)]
+    monday = (now - timedelta(days=now.weekday())).date() + timedelta(days=7)
+    sunday = monday + timedelta(days=6)
+    out = []
+    for r in ranges or []:
+        if not isinstance(r, dict):
+            continue
+        r = dict(r)
+        try:
+            d = date.fromisoformat(str(fix_weekday(r.get("date"), r.get("weekday")) or "").strip())
+        except ValueError:
+            out.append(r)
+            continue
+        if not (monday <= d <= sunday):
+            fixed = monday + timedelta(days=d.weekday())
+            if corrections is not None:
+                corrections.append({"from": r.get("date"), "to": fixed.isoformat(), "weekday": r.get("weekday"),
+                                    "reason": "next week"})
+            r["date"] = fixed.isoformat()
+        out.append(r)
+    return out
+
+
 def fill_open_times(ranges, workday_start, workday_end, corrections=None):
     """'after 2pm' -> 14:00 until closing; 'before noon' -> opening until 12:00.
     Also checks each date against the weekday the model named (see fix_weekday)."""

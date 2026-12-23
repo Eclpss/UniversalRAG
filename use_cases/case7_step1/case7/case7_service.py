@@ -282,7 +282,9 @@ def api_assistant_plan():
 
         honorifics = set(split_list(cfg.get("honorifics")))
         corrections = []
-        glob, _ = AS.to_ranges(ex.get("ranges"), tz, ws, we, now, corrections)
+        week_words = split_list(cfg.get("next_week_phrases"))
+        glob, _ = AS.to_ranges(B.apply_week_fix(ex.get("ranges"), text, now, week_words, corrections),
+                               tz, ws, we, now, corrections)
         requests, unresolved = [], []
         for r in raw:
             word = str(r["service"]).strip()
@@ -294,7 +296,8 @@ def api_assistant_plan():
             if not provider:
                 unresolved.append(word)
                 continue
-            own, _ = AS.to_ranges(r.get("ranges"), tz, ws, we, now, corrections)
+            own, _ = AS.to_ranges(B.apply_week_fix(r.get("ranges"), text, now, week_words, corrections),
+                                  tz, ws, we, now, corrections)
             requests.append({"service": word, "provider_id": provider["id"], "provider_name": provider["name"],
                              "calendar_id": provider.get("calendar_id") or L.need(cfg, "default_calendar_id"),
                              "ranges": own})

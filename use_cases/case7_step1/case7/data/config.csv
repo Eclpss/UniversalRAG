@@ -75,3 +75,7 @@ notify_max_retries,2
 notify_retry_text,"Reminder: nothing has happened yet. {text} Use your tools to act now. Do not answer with text only."
 transcript_text_RETRY,"No reply after {seconds}s. The message was sent again (attempt {n})."
 transcript_text_STALLED,"No reply after {n} retries. This conversation is paused (negotiation {id} stays open)."
+notify_text_PROVIDER_START,"You are starting a booking offer for {user} ({service}). Negotiation {id}. Please offer a time."
+transcript_text_PROVIDER_START,"{provider} wants to offer {service} to {user}. Negotiation {id}."
+
+next_week_phrases,minggu depan|next week|pekan depan

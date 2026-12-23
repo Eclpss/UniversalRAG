@@ -139,6 +139,9 @@ The only values fixed in n8n are an agent's own identity and its model name.
 | "Referenced node doesn't exist" in a Reply or Edit Fields node | The expression still names the old node, for example `$('Confirm')`. Point it to the node that exists. |
 | LM Studio loads a huge model and crashes | Turn off JIT loading. Check the model name in `.env` **and in every Chat Model node**. Restart the service after editing `.env`. |
 | The agent answers with text, does not call a tool, invents a time | Rare with the 9B model. The watchdog re-sends the message after `notify_retry_after_seconds` (up to `notify_max_retries`). If it happens often, run `model_bench.py` or try another model. |
+| Tool error `invalid_grant` / "authorization grant or refresh token is invalid, expired, revoked" | The Google login in n8n expired. A Google Cloud app in **Testing** mode expires logins after 7 days. In n8n open the Google Calendar credential and sign in again (for every Google credential you use). To stop it coming back, set the app to **In production** (Google Auth Platform → Audience → Publish app). |
+| The provider agent says a negotiation is "closed", or asks you to confirm a time | The chat's memory still holds an old negotiation. Click **New chat** before each test. Provider agents only start new offers with `start_offer`. |
+| An agent books the wrong week | Dates are checked in code: weekday, and "next week" (phrases in `next_week_phrases` in `data/config.csv`). Add the phrase your users write. |
 | Neo4j login fails after you changed `NEO4J_PASSWORD` | The password is set only when the database is first created. Run `docker compose down -v` (this wipes Neo4j) and start again. |
 | Changed `config.csv` or a prompt file, nothing happens | `python load_data.py`, then restart the service. n8n System Messages are edited in n8n. |
 
