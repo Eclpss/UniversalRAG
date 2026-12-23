@@ -1,0 +1,77 @@
+key,value
+timezone,Asia/Jakarta
+slot_minutes,60
+default_country_code,62
+honorifics,pak|bapak|bu|ibu|mr|ms|mrs|dr|prof|kak|mas|mbak
+reminder_offsets_hours,48|2
+intent_confidence_threshold,0.75
+workday_start,08:00
+workday_end,17:00
+reply_unknown_sender,"Maaf, nomor ini belum terdaftar. Silakan hubungi sekretaris."
+reply_low_confidence,"Maaf, saya kurang yakin dengan maksud pesan Anda. Mohon tulis ulang dengan tanggal dan jam yang jelas, atau tunggu sekretaris menghubungi Anda."
+reply_ambiguous_person,"Yang Anda maksud dengan ""{mention}"" siapa: {options}?"
+reply_unresolved_person,"Saya tidak menemukan nama: {names}. Mohon cek penulisan namanya."
+reply_parsed_AVAILABLE,"Saya tangkap: {who} BISA pada {ranges}. Balas YA jika benar."
+reply_parsed_UNAVAILABLE,"Saya tangkap: {who} TIDAK BISA pada {ranges}. Balas YA jika benar."
+reply_not_ready,"Pesan diterima. Sekretaris akan menindaklanjuti."
+reply_booking_unclear,"Maaf, saya belum menangkap kapan Anda bisa. Tulis harinya, misalnya: ""mau potong rambut minggu depan, saya bisa Selasa dan Kamis""."
+reply_match_found,"Ini slot kosong yang cocok dengan waktu Anda:"
+reply_match_none,"Maaf, tidak ada slot kosong yang cocok dengan waktu Anda. Coba hari atau jam lain."
+provider_person_id,prov_001
+default_service_name,layanan
+reply_match_footer,"Balas dengan nomor slot untuk memesan, misalnya ""3"". Ketik ""batal"" untuk membatalkan."
+reply_booked,"Booking berhasil: {service} pada {slot}. Sudah masuk ke kalender."
+reply_slot_taken,"Maaf, slot itu baru saja terisi. Ketik lagi kapan Anda bisa untuk melihat slot terbaru."
+reply_pick_invalid,"Nomor {n} tidak ada dalam daftar. Pilih nomor 1 sampai {max}."
+reply_pick_no_offer,"Belum ada slot yang ditawarkan. Tulis dulu kapan Anda bisa, misalnya: ""mau potong rambut minggu depan, saya bisa Selasa dan Kamis""."
+reply_pick_cancelled,"Baik, dibatalkan. Tulis lagi kapan Anda bisa jika ingin mencari slot lain."
+calendar_summary_BOOKING,"BOOKING: {service}"
+calendar_description_BOOKING,"Dipesan lewat chat (sesi {session})."
+
+
+approval_mode,required
+approver_person_id,ex_900
+default_calendar_id,your-calendar-id@example.com
+calendar_summary_UNAVAILABLE,"TIDAK BISA: {who}"
+calendar_summary_AVAILABLE,"BISA: {who}"
+calendar_description,"Diajukan oleh {requester} lewat WhatsApp (#{code})."
+reply_forwarded,"Terima kasih. Permintaan #{code} sudah diteruskan ke {approver} untuk persetujuan."
+msg_approval_request_UNAVAILABLE,"Permintaan persetujuan #{code}: {requester} menyatakan {who} TIDAK BISA pada {ranges}. Balas YA {code} untuk menyetujui atau TIDAK {code} untuk menolak."
+msg_approval_request_AVAILABLE,"Permintaan persetujuan #{code}: {requester} menyatakan {who} BISA pada {ranges}. Balas YA {code} untuk menyetujui atau TIDAK {code} untuk menolak."
+reply_approved,"Disetujui. Kalender sudah diperbarui (#{code})."
+reply_rejected,"Maaf, permintaan #{code} tidak disetujui."
+reply_decision_approved,"Tercatat: permintaan #{code} disetujui."
+reply_decision_rejected,"Tercatat: permintaan #{code} ditolak."
+reply_nothing_pending,"Tidak ada permintaan yang sedang menunggu konfirmasi Anda."
+reply_cancelled,"Permintaan #{code} dibatalkan."
+reply_not_approver,"Maaf, Anda tidak berwenang memberi persetujuan."
+reply_bad_code,"Kode #{code} tidak ditemukan atau sudah selesai diproses."
+provider_chat_approval,bypass
+reply_provider_chat_empty,"Maaf, saya belum paham. Tulis kapan Anda tidak bisa, misalnya: ""saya tidak bisa Selasa jam 10 sampai 12""."
+user_person_id,usr_001
+calendar_summary_ASSISTANT,"{service} di {provider}"
+calendar_description_ASSISTANT,"Diatur oleh asisten untuk {user} (sesi {session})."
+reply_assistant_header,"Sudah saya atur untuk Anda:"
+reply_assistant_line,"- {service} di {provider}: {slot}"
+reply_assistant_missing,"Tidak ada slot yang cocok dengan kalender Anda untuk: {services}."
+reply_assistant_unresolved,"Saya belum menemukan penyedia untuk: {services}."
+reply_assistant_unclear,"Maaf, saya belum menangkap layanan dan waktunya. Contoh: ""minggu depan saya ingin ke salon dan dokter""."
+reply_assistant_too_many,"Maksimal {max} layanan sekaligus. Pisahkan permintaannya."
+negotiation_max_rounds,6
+calendar_description_NEGOTIATION,"Disepakati antar agen (negosiasi #{id})."
+agent_inbox_url,http://localhost:5678/webhook/inbox-{person_id}
+notify_timeout_seconds,5
+notify_text_REQUEST,"New booking request from {user} for {service}. Negotiation {id}. Please offer a time."
+notify_text_OFFER,"{provider} offers {slot} for {service}. Negotiation {id}. Please answer the offer."
+notify_text_ACCEPT,"{user} accepted {slot}. Negotiation {id}. Please confirm the booking."
+notify_text_DECLINE,"{user} cannot make {slot}. Negotiation {id}. Please offer another time."
+notify_text_CONFLICT,"The slot {slot} is no longer free. Negotiation {id}. Please offer another time."
+notify_text_CONFIRM,"{provider} confirmed {slot}. Negotiation {id}. Please finalize the booking."
+notify_text_GIVE_UP,"No time could be agreed for {service}. Negotiation {id}."
+transcript_text_DONE,"{user} put {slot} in their own calendar. Negotiation {id} is complete."
+transcript_refresh_seconds,3
+notify_retry_after_seconds,20
+notify_max_retries,2
+notify_retry_text,"Reminder: nothing has happened yet. {text} Use your tools to act now. Do not answer with text only."
+transcript_text_RETRY,"No reply after {seconds}s. The message was sent again (attempt {n})."
+transcript_text_STALLED,"No reply after {n} retries. This conversation is paused (negotiation {id} stays open)."

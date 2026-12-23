@@ -1,0 +1,25 @@
+cd use_cases\case7_step1\case7
+@"
+.venv/
+.env
+__pycache__/
+*.pyc
+data/people.csv
+"@ | Set-Content -Encoding utf8 .gitignore
+
+@"
+person_id,name,role,phone,calendar_id,aliases,tenant
+prov_001,Salon Test,provider,,SALON_CALENDAR_ID@group.calendar.google.com,Salon|Salon Test|Haircut|Potong Rambut|Cukur Rambut|Cukur|Barber|Barbershop,
+doc_001,Dokter Test,provider,,DOCTOR_CALENDAR_ID@group.calendar.google.com,Dokter|Dokter Test|Doctor|Dentist|Dokter Gigi,
+usr_001,Masdani (User),user,,USER_CALENDAR_ID@group.calendar.google.com,,
+"@ | Set-Content -Encoding utf8 data\people.example.csv
+
+@"
+CASE7_PORT=5001
+LLM_BACKEND=lmstudio
+LLM_URL=http://127.0.0.1:1234/v1
+TEXT_MODEL=qwen3.5-9b
+LLM_API_KEY=lm-studio
+LLM_MAX_TOKENS=4096
+LLM_TIMEOUT=300
+"@ | Set-Content -Encoding utf8 .env.example

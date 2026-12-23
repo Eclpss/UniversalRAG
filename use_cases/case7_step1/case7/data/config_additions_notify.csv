@@ -1,0 +1,34 @@
+agent_inbox_url,http://localhost:5678/webhook/inbox-{person_id}
+notify_timeout_seconds,5
+notify_text_REQUEST,"New booking request from {user} for {service}. Negotiation {id}. Please offer a time."
+notify_text_OFFER,"{provider} offers {slot} for {service}. Negotiation {id}. Please answer the offer."
+notify_text_ACCEPT,"{user} accepted {slot}. Negotiation {id}. Please confirm the booking."
+notify_text_DECLINE,"{user} cannot make {slot}. Negotiation {id}. Please offer another time."
+notify_text_CONFLICT,"The slot {slot} is no longer free. Negotiation {id}. Please offer another time."
+notify_text_CONFIRM,"{provider} confirmed {slot}. Negotiation {id}. Please finalize the booking."
+notify_text_GIVE_UP,"No time could be agreed for {service}. Negotiation {id}."
+transcript_text_DONE,"{user} put {slot} in their own calendar. Negotiation {id} is complete."
+transcript_refresh_seconds,3
+notify_retry_after_seconds,20
+notify_max_retries,2
+notify_retry_text,"Reminder: nothing has happened yet. {text} Use your tools to act now. Do not answer with text only."
+transcript_text_RETRY,"No reply after {seconds}s. The message was sent again (attempt {n})."
+transcript_text_STALLED,"No reply after {n} retries. This conversation is paused (negotiation {id} stays open)."
+agent_inbox_url,http://localhost:5678/webhook/inbox-{person_id}
+notify_timeout_seconds,5
+notify_text_REQUEST,"New booking request from {user} for {service}. Negotiation {id}. Please offer a time."
+notify_text_OFFER,"{provider} offers {slot} for {service}. Negotiation {id}. Please answer the offer."
+notify_text_ACCEPT,"{user} accepted {slot}. Negotiation {id}. Please confirm the booking."
+notify_text_DECLINE,"{user} cannot make {slot}. Negotiation {id}. Please offer another time."
+notify_text_CONFLICT,"The slot {slot} is no longer free. Negotiation {id}. Please offer another time."
+notify_text_CONFIRM,"{provider} confirmed {slot}. Negotiation {id}. Please finalize the booking."
+notify_text_GIVE_UP,"No time could be agreed for {service}. Negotiation {id}."
+transcript_text_DONE,"{user} put {slot} in their own calendar. Negotiation {id} is complete."
+transcript_refresh_seconds,3
+notify_retry_after_seconds,20
+notify_max_retries,2
+notify_retry_text,"Reminder: nothing has happened yet. {text} Use your tools to act now. Do not answer with text only."
+transcript_text_RETRY,"No reply after {seconds}s. The message was sent again (attempt {n})."
+transcript_text_STALLED,"No reply after {n} retries. This conversation is paused (negotiation {id} stays open)."
+notify_text_PROVIDER_START,"You are starting a booking offer for {user} ({service}). Negotiation {id}. Please offer a time."
+transcript_text_PROVIDER_START,"{provider} wants to offer {service} to {user}. Negotiation {id}."

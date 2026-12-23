@@ -1,0 +1,9 @@
+user_person_id,usr_001
+calendar_summary_ASSISTANT,"{service} di {provider}"
+calendar_description_ASSISTANT,"Diatur oleh asisten untuk {user} (sesi {session})."
+reply_assistant_header,"Sudah saya atur untuk Anda:"
+reply_assistant_line,"- {service} di {provider}: {slot}"
+reply_assistant_missing,"Tidak ada slot yang cocok dengan kalender Anda untuk: {services}."
+reply_assistant_unresolved,"Saya belum menemukan penyedia untuk: {services}."
+reply_assistant_unclear,"Maaf, saya belum menangkap layanan dan waktunya. Contoh: ""minggu depan saya ingin ke salon dan dokter""."
+reply_assistant_too_many,"Maksimal {max} layanan sekaligus. Pisahkan permintaannya."

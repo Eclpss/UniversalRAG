@@ -1,0 +1,17 @@
+approval_mode,required
+approver_person_id,ex_900
+default_calendar_id,your-calendar-id@example.com
+calendar_summary_UNAVAILABLE,"TIDAK BISA: {who}"
+calendar_summary_AVAILABLE,"BISA: {who}"
+calendar_description,"Diajukan oleh {requester} lewat WhatsApp (#{code})."
+reply_forwarded,"Terima kasih. Permintaan #{code} sudah diteruskan ke {approver} untuk persetujuan."
+msg_approval_request_UNAVAILABLE,"Permintaan persetujuan #{code}: {requester} menyatakan {who} TIDAK BISA pada {ranges}. Balas YA {code} untuk menyetujui atau TIDAK {code} untuk menolak."
+msg_approval_request_AVAILABLE,"Permintaan persetujuan #{code}: {requester} menyatakan {who} BISA pada {ranges}. Balas YA {code} untuk menyetujui atau TIDAK {code} untuk menolak."
+reply_approved,"Disetujui. Kalender sudah diperbarui (#{code})."
+reply_rejected,"Maaf, permintaan #{code} tidak disetujui."
+reply_decision_approved,"Tercatat: permintaan #{code} disetujui."
+reply_decision_rejected,"Tercatat: permintaan #{code} ditolak."
+reply_nothing_pending,"Tidak ada permintaan yang sedang menunggu konfirmasi Anda."
+reply_cancelled,"Permintaan #{code} dibatalkan."
+reply_not_approver,"Maaf, Anda tidak berwenang memberi persetujuan."
+reply_bad_code,"Kode #{code} tidak ditemukan atau sudah selesai diproses."
