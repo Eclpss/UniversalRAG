@@ -1,0 +1,43 @@
+# Neo4j + n8n for Case 7.
+# The Python service and LM Studio run on your computer, not in Docker.
+#
+#   docker compose up -d        (reads ./.env)
+#   docker compose down         (data is kept; add -v to wipe it)
+#
+# Already running your own Neo4j or n8n? Skip this file and point .env at yours.
+
+services:
+  neo4j:
+    image: neo4j:5-community
+    restart: unless-stopped
+    ports:
+      - "7474:7474"   # browser UI: http://localhost:7474
+      - "7687:7687"   # bolt, used by the Python service
+    environment:
+      NEO4J_AUTH: neo4j/${NEO4J_PASSWORD:?set NEO4J_PASSWORD in .env}
+    volumes:
+      - neo4j_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:7474 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:${N8N_VERSION:-2.15.0}
+    restart: unless-stopped
+    ports:
+      - "5678:5678"   # http://localhost:5678
+    environment:
+      GENERIC_TIMEZONE: ${GENERIC_TIMEZONE:-Asia/Jakarta}
+      TZ: ${GENERIC_TIMEZONE:-Asia/Jakarta}
+    extra_hosts:
+      # lets workflows reach the Python service and LM Studio on your computer
+      # (http://host.docker.internal:5001 and http://host.docker.internal:1234)
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - n8n_data:/home/node/.n8n
+
+volumes:
+  neo4j_data:
+  n8n_data:

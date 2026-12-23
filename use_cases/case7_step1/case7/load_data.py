@@ -23,10 +23,15 @@ def apply_schema(session):
 
 
 def load_settings(session):
-    for row in read_csv("config.csv"):
-        session.run("MERGE (c:Config {key:$k}) SET c.value=$v",
-                    k=row["key"].strip(), v=row["value"].strip())
-    print("config loaded")
+    """config.csv is public and shared. config.local.csv (git-ignored, optional) overrides it,
+    so private values such as default_calendar_id never have to be committed."""
+    for name in ("config.csv", "config.local.csv"):
+        if not (BASE / "data" / name).exists():
+            continue
+        for row in read_csv(name):
+            session.run("MERGE (c:Config {key:$k}) SET c.value=$v",
+                        k=row["key"].strip(), v=row["value"].strip())
+        print(f"{name} loaded")
 
 
 def load_people(session, cfg):
