@@ -1,0 +1,223 @@
+{
+  "name": "case7_tool_finalize_booking",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "agent_id"
+            },
+            {
+              "name": "negotiation_id"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -1536,
+        48
+      ],
+      "id": "713d27cd-5be7-47d3-9f77-0b17f936a397",
+      "name": "Trigger"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "cbf2451f-80e8-47f5-95f1-15a84b9b4b4d",
+              "name": "result",
+              "value": "={{ JSON.stringify({ type: $('Finalize').first().json.type, slot: $('Finalize').first().json.slot ? $('Finalize').first().json.slot.label : null }) }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -336,
+        208
+      ],
+      "id": "986bb5bc-a110-4816-a584-75447fceec9b",
+      "name": "Reply"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "7636d011-c62b-4d6e-8521-9eb610d4f2f7",
+              "leftValue": "={{ ($json.calendar_events ?? []).length > 0 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -1008,
+        48
+      ],
+      "id": "1c695e1d-c354-4009-87b7-c136f510fdf7",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "calendar_events",
+        "include": "allOtherFields",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        -768,
+        -16
+      ],
+      "id": "b0e8a48a-0844-44ef-a113-9701a9921f22",
+      "name": "Split Out"
+    },
+    {
+      "parameters": {
+        "calendar": {
+          "__rl": true,
+          "value": "={{ $json.calendar_events.calendar_id }}",
+          "mode": "id"
+        },
+        "start": "={{ $json.calendar_events.start }}",
+        "end": "={{ $json.calendar_events.end }}",
+        "additionalFields": {
+          "allday": "={{ $json.calendar_events.all_day }}",
+          "description": "={{ $json.calendar_events.description }}",
+          "summary": "={{ $json.calendar_events.summary }}"
+        }
+      },
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.3,
+      "position": [
+        -576,
+        80
+      ],
+      "id": "51942d96-9f0b-4721-956f-b09a4d421a6a",
+      "name": "Create an event",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "fdYA7VtDUYVRWfGK",
+          "name": "Google Calendar account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:5001/api/neg/finalize",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ negotiation_id: $json.negotiation_id }) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -1328,
+        48
+      ],
+      "id": "1baacb12-8dad-4f88-b20a-5bd0fbe7be13",
+      "name": "Finalize"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Trigger": {
+      "main": [
+        [
+          {
+            "node": "Finalize",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Split Out",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Out": {
+      "main": [
+        [
+          {
+            "node": "Create an event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create an event": {
+      "main": [
+        [
+          {
+            "node": "Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Finalize": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "0a957af2-2247-4e31-9488-ff7d38e3ef80",
+  "meta": {
+    "instanceId": "12b970c534621bf5184c566f1963e68975fd6485e3558930610611ac54e10fe2"
+  },
+  "id": "Z47bbpcIS4i5BlVj",
+  "tags": []
+}

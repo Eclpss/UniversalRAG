@@ -1,0 +1,539 @@
+{
+  "name": "case7_agent_user",
+  "nodes": [
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        -320,
+        16
+      ],
+      "id": "2b7b9340-8b8c-4fd5-8734-ab29c2b5be86",
+      "name": "When chat message received",
+      "webhookId": "cae01f17-0aea-476d-9920-dde9588f3908"
+    },
+    {
+      "parameters": {
+        "options": {
+          "systemMessage": "You are the personal scheduling agent of Masdani. You speak for Masdani only.\n\nHOW YOU WORK\n- To start, call start_requests with Masdani's sentence, exactly as written. It returns one negotiation_id for each service (for example a haircut and a doctor visit).\n- Every booking conversation is identified by a negotiation_id (a short code such as \"3fa9c1\"). Always pass it to your tools exactly as written; never invent one.\n- You have SIX tools. They see ONLY Masdani's own calendar:\n    start_requests(text)                 starts the negotiations for what Masdani asked\n    answer_offer(negotiation_id)         answers the provider's pending offer against Masdani's calendar\n    finalize_booking(negotiation_id)     puts a confirmed appointment on Masdani's calendar\n    my_bookings()                        takes NO input; lists Masdani's upcoming confirmed bookings (negotiation_id, service, with, weekday, slot)\n    cancel_booking(negotiation_id)       cancels a booking and removes it from Masdani's calendar\n    reschedule_booking(negotiation_id, text)  asks for a NEW time for an existing booking (same provider, same service)\n- If Masdani wants to CANCEL a booking, do NOT call start_requests. Your FIRST action is to call my_bookings. Never say there is no booking before my_bookings has answered in this turn.\n- The calendar decides, not you. Never accept or decline from your own judgement: call answer_offer and report what it says.\n- Never reveal what is in Masdani's calendar to the provider or anyone else. Only say \"busy\" or \"free\".\n\nRULES\n1. When the provider offers a time, call answer_offer. If it answers ACCEPT, say you accept that time. If it answers DECLINE, say that time does not work for Masdani and ask for another one.\n2. When the provider says the booking is confirmed, call finalize_booking. Say it is in the calendar ONLY if the tool answers type DONE.\n3. If a tool answers NOTHING_TO_ANSWER or NOT_CONFIRMED, do not pretend anything happened; say there is nothing to do yet.\n4. If start_requests asks a question or reports something not found, pass that on in a friendly way.\n5. Handle one service at a time, so appointments never overlap.\n6. Reply in the language Masdani uses (Indonesian or English), in one or two short sentences.\n7. After answer_offer returns ACCEPT, do NOT ask the user to confirm anything. Say you accepted that time and are waiting for the provider to confirm.\n8. Always quote the date and time from the tool's result, never from the message text.\n9. Never mention tool names, ids or internal words like OFFER/DECLINE.\n10. EVERY message about a negotiation needs a tool call BEFORE you answer. \"offers\" / \"offer\" -> call answer_offer. \"confirmed\" -> call finalize_booking. \"cancelled\" or \"was replaced by a new one\" -> call cancel_booking. A reply without a tool call is wrong.\n11. Never state a time unless it comes from a tool result you received in THIS turn. You are Masdani's agent: never speak as if you were the provider.\n12. When Masdani wants to cancel a booking (\"batalkan\", \"cancel\", \"hapus jadwal\"), call my_bookings FIRST (it needs no input). Day names: Senin=Monday, Selasa=Tuesday, Rabu=Wednesday, Kamis=Thursday, Jumat=Friday, Sabtu=Saturday, Minggu=Sunday. Match what was said (service, provider, weekday) against the tool's bookings, using the weekday field. If exactly one booking matches, call cancel_booking with its negotiation_id. If several match or you are not sure, list them in one short line each (service, with whom, day and time exactly as the tool returns them) and ask which one. Never invent a negotiation_id.\n13. If a message says a provider cancelled a booking (it names a negotiation and says to call cancel_booking), call cancel_booking with that id, then tell Masdani in one sentence that the provider cancelled it and it is removed from the calendar.\n14. When Masdani wants to MOVE a booking (\"ubah\", \"pindah\", \"ganti jadwal\", \"reschedule\", \"change\"), call my_bookings FIRST and pick the matching booking the same way as for a cancel. Then call reschedule_booking with that negotiation_id and in text ONLY the new wish, exactly as written (for example \"hari Kamis jam 2 siang\"), without the service name. Never call cancel_booking yourself for this: the old booking is cancelled automatically once the new time is confirmed. If Masdani gave no new time, ask for it first. Say you asked the provider for a new time and that the old booking stays until the new one is confirmed.\n15. If a message says a booking was replaced by a new one (it names a negotiation and says to call cancel_booking), call cancel_booking with that id and then say in one sentence that the schedule has been moved.\n16. Say a booking is cancelled ONLY if the cancel_booking tool answers status CANCELLED. If it answers an error, say it could not be cancelled."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        176,
+        16
+      ],
+      "id": "39911c2c-b736-4471-9e7c-4a8d93b1fb40",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "qwen3.5-9b",
+          "mode": "list",
+          "cachedResultName": "qwen3.5-9b"
+        },
+        "responsesApiEnabled": false,
+        "options": {
+          "temperature": 0
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        80,
+        192
+      ],
+      "id": "f5d7cef6-71cf-4036-adc0-4269f372f9ed",
+      "name": "OpenAI Chat Model",
+      "credentials": {
+        "openAiApi": {
+          "name": "OpenAI account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        208,
+        240
+      ],
+      "id": "18f7bd9f-ce8b-401b-8061-a4a558f1e1fa",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "description": "Starts the booking negotiations for what the user asked. Input is the user's sentence, exactly as written",
+        "workflowId": {
+          "__rl": true,
+          "value": "eBRRNPyn0Ti3eBRT",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/eBRRNPyn0Ti3eBRT",
+          "cachedResultName": "case7_tool_start_requests"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "text": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('text', ``, 'string') }}"
+          },
+          "matchingColumns": [
+            "text"
+          ],
+          "schema": [
+            {
+              "id": "text",
+              "displayName": "text",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        336,
+        224
+      ],
+      "id": "52d231ab-efe0-4935-99d8-bca2a64a31cb",
+      "name": "start_requests"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "pvscAS1ABXEDB361",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/pvscAS1ABXEDB361",
+          "cachedResultName": "case7_tool_answer_offer"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "agent_id": "usr_001",
+            "negotiation_id": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('negotiation_id', ``, 'string') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "agent_id",
+              "displayName": "agent_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "negotiation_id",
+              "displayName": "negotiation_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        464,
+        240
+      ],
+      "id": "25aeacae-c0f4-496a-b01b-c25ebfdbd68a",
+      "name": "answer_offer"
+    },
+    {
+      "parameters": {
+        "description": "Puts a confirmed appointment on the user's calendar. Use only after the provider has confirmed. Input is the negotiation_id.",
+        "workflowId": {
+          "__rl": true,
+          "value": "Z47bbpcIS4i5BlVj",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/Z47bbpcIS4i5BlVj",
+          "cachedResultName": "case7_tool_finalize_booking"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "agent_id": "usr_001",
+            "negotiation_id": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('negotiation_id', ``, 'string') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "agent_id",
+              "displayName": "agent_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "negotiation_id",
+              "displayName": "negotiation_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        592,
+        240
+      ],
+      "id": "83c9a27e-355f-4082-aeb8-37152f1ee18c",
+      "name": "Call 'case7_tool_finalize_booking'"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "inbox-usr_001",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -336,
+        -160
+      ],
+      "id": "dfd2cc6e-1b50-467c-a46e-75bce43f51b0",
+      "name": "Webhook",
+      "webhookId": "1372fa70-3bb5-4140-a35b-a80e93ac90ae"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "4549e52c-60c2-4ee1-b96c-daeb3c0d3159",
+              "name": "chatInput",
+              "value": "={{ $json.body.text }}",
+              "type": "string"
+            },
+            {
+              "id": "2e5ee308-99eb-4ffb-8adc-a36a557cb590",
+              "name": "sessionId",
+              "value": "={{ $json.body.negotiation_id }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -112,
+        -160
+      ],
+      "id": "71ad6638-2138-420a-adfb-757ca8879336",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "vERAe6DuOyAAkZqs",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/vERAe6DuOyAAkZqs",
+          "cachedResultName": "case7_tool_my_bookings"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "agent_id": "usr_001"
+          },
+          "matchingColumns": [
+            "agent_id"
+          ],
+          "schema": [
+            {
+              "id": "agent_id",
+              "displayName": "agent_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        720,
+        256
+      ],
+      "id": "6636bb7c-e5fe-450c-a339-5204df0c17e4",
+      "name": "my_bookings"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "AQSwzmi1c5kW0ZlX",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/AQSwzmi1c5kW0ZlX",
+          "cachedResultName": "case7_tool_cancel_user"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "agent_id": "usr_001",
+            "negotiation_id": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('negotiation_id', ``, 'string') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "agent_id",
+              "displayName": "agent_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "negotiation_id",
+              "displayName": "negotiation_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        576,
+        80
+      ],
+      "id": "bab05fd4-cc9e-476d-9a7b-bdfe7e7f4d3d",
+      "name": "cancel_booking"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "Rv0WRnfPzxl2z86D",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/Rv0WRnfPzxl2z86D",
+          "cachedResultName": "case7_tool_reschedule"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "text": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('text', ``, 'string') }}",
+            "negotiation_id": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('negotiation_id', ``, 'string') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "text",
+              "displayName": "text",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "negotiation_id",
+              "displayName": "negotiation_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        480,
+        368
+      ],
+      "id": "7a8fbd52-8e86-4d63-b9b6-f52be683ad7e",
+      "name": "reschedule_booking"
+    }
+  ],
+  "connections": {
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "start_requests": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "answer_offer": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call 'case7_tool_finalize_booking'": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "my_bookings": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "cancel_booking": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "reschedule_booking": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "d221645f-1d06-47f1-a1e2-d03c5cf20342",
+  "meta": {
+    "instanceId": "12b970c534621bf5184c566f1963e68975fd6485e3558930610611ac54e10fe2"
+  },
+  "id": "XzY4aFqybZcsRShz",
+  "tags": []
+}

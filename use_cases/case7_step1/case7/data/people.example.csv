@@ -1,4 +1,4 @@
-person_id,name,role,phone,calendar_id,aliases,tenant
-prov_001,Salon Test,provider,,SALON_CALENDAR_ID@group.calendar.google.com,Salon|Salon Test|Haircut|Potong Rambut|Cukur Rambut|Cukur|Barber|Barbershop,
-doc_001,Dokter Test,provider,,DOCTOR_CALENDAR_ID@group.calendar.google.com,Dokter|Dokter Test|Doctor|Dentist|Dokter Gigi,
-usr_001,Your Name (User),user,,USER_CALENDAR_ID@group.calendar.google.com,,
+person_id,name,role,phone,calendar_id,aliases,tenant,note
+prov_001,Salon Test,provider,,SALON_CALENDAR_ID@group.calendar.google.com,Salon|Salon Test|Haircut|Potong Rambut|Cukur Rambut|Cukur|Barber|Barbershop,,Datang 10 menit lebih awal.
+doc_001,Dokter Test,provider,,DOCTOR_CALENDAR_ID@group.calendar.google.com,Dokter|Dokter Test|Doctor|Dentist|Dokter Gigi,,Bawa kartu identitas dan hasil pemeriksaan sebelumnya.
+usr_001,Your Name (User),user,,USER_CALENDAR_ID@group.calendar.google.com,,,

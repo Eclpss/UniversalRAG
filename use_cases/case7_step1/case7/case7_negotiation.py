@@ -12,7 +12,7 @@ Pure logic: every function gets the caller's own free slots (n8n reads the calen
 """
 import json
 import secrets
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import case7_assistant as AS
 import case7_logic as L
@@ -92,6 +92,21 @@ def _msg(neg, type_, **kw):
             "round": neg["round"], **kw}
 
 
+def _description(cfg, neg, side):
+    """Calendar description of ONE side: the agreement line (with the negotiation id, which is how a cancel finds the
+    event again) plus the notes meant for that side. What the starter wrote goes to the OTHER side only: the customer's
+    wish to the provider, the provider's remark to the customer. The provider's standing note (people.csv) goes to the customer."""
+    parts = [L.render(L.need(cfg, "calendar_description_NEGOTIATION"), id=neg["negotiation_id"])]
+    details = neg.get("details") or ""
+    if side == "provider" and neg["initiator"] == "user" and details:
+        parts.append(L.render(L.need(cfg, "calendar_note_FROM_CUSTOMER"), user=neg["user"]["name"], note=details))
+    if side == "user":
+        for note in (neg["provider"].get("note") or "", details if neg["initiator"] == "provider" else ""):
+            if note:
+                parts.append(L.render(L.need(cfg, "calendar_note_FROM_PROVIDER"), provider=neg["provider"]["name"], note=note))
+    return "\n".join(parts)
+
+
 def _load(store, nid):
     neg = store.get(str(nid or "").strip())
     if not neg:
@@ -100,17 +115,21 @@ def _load(store, nid):
 
 
 # ---------------------------------------------------------------- starting
-def start(store, cfg, *, initiator, user, provider, service, wishes=None, window=None):
+def start(store, cfg, *, initiator, user, provider, service, wishes=None, window=None, details="", replaces=""):
     """initiator = 'user' (the user asked) or 'provider' (the provider reaches out first).
     wishes = the user's allowed time windows, ISO ranges (what the user chose to share; empty = any).
-    window = {"start": "2026-11-23", "end": "2026-11-30"}: the days both sides look at (end is exclusive)."""
+    window = {"start": "2026-11-23", "end": "2026-11-30"}: the days both sides look at (end is exclusive).
+    details = a short note from whoever started (the customer's wish, or the provider's remark). It reaches the OTHER side's
+    calendar event only."""
     if initiator not in ("user", "provider"):
         raise ValueError("initiator must be 'user' or 'provider'")
     neg = {
         "negotiation_id": secrets.token_hex(3), "initiator": initiator, "status": "OPEN", "round": 0,
         "max_rounds": int(cfg.get("negotiation_max_rounds") or MAX_ROUNDS_DEFAULT),
         "user": {"id": user["id"], "name": user["name"], "calendar_id": user["calendar_id"]},
-        "provider": {"id": provider["id"], "name": provider["name"], "calendar_id": provider["calendar_id"]},
+        "provider": {"id": provider["id"], "name": provider["name"], "calendar_id": provider["calendar_id"],
+                     "note": str(provider.get("note") or "")},
+        "details": str(details or ""), "replaces": str(replaces or ""),
         "service": service or "", "wishes": wishes or [], "window": window or {}, "offers": [], "confirmed_slot": None,
         "provider_event_written": False, "user_event_written": False,
     }
@@ -162,7 +181,7 @@ def provider_confirm(store, cfg, nid, provider_free_slots_now):
     store.save(neg)
     event = {"calendar_id": neg["provider"]["calendar_id"],
              "summary": L.render(L.need(cfg, "calendar_summary_BOOKING"), service=neg["service"] or "booking"),
-             "description": L.render(L.need(cfg, "calendar_description_NEGOTIATION"), id=neg["negotiation_id"]),
+             "description": _description(cfg, neg, "provider"),
              "all_day": "no", "start": offer["slot"]["start"], "end": offer["slot"]["end"]}
     return _msg(neg, "CONFIRM", slot=offer["slot"], calendar_events=[event])
 
@@ -199,9 +218,101 @@ def user_finalize(store, cfg, nid):
     event = {"calendar_id": neg["user"]["calendar_id"],
              "summary": L.render(L.need(cfg, "calendar_summary_ASSISTANT"), service=neg["service"] or "booking",
                                  provider=neg["provider"]["name"]),
-             "description": L.render(L.need(cfg, "calendar_description_NEGOTIATION"), id=neg["negotiation_id"]),
+             "description": _description(cfg, neg, "user"),
              "all_day": "no", "start": slot["start"], "end": slot["end"]}
     return _msg(neg, "DONE", slot=slot, calendar_events=[event])
+
+
+def reschedulable(store, old_id, user_id):
+    """The CONFIRMED booking a user wants to move. Raises ValueError when it cannot be moved."""
+    try:
+        old = _load(store, str(old_id or "").strip())
+    except UnknownNegotiation:
+        raise ValueError("that booking does not exist")
+    if old["user"]["id"] != str(user_id or "").strip():
+        raise ValueError("that booking belongs to someone else")
+    if old["status"] != "CONFIRMED":
+        raise ValueError("that booking is not confirmed, so there is nothing to move")
+    return old
+
+
+def replace_old(store, cfg, nid):
+    """Called once when a rescheduled booking is DONE. Only now is the OLD booking cancelled (never before: if the new
+    time fails, the old one stays). Returns two messages for the notifier: the provider is told the customer cancelled,
+    and the customer's own agent is told to remove the old event from the customer's own calendar."""
+    neg = _load(store, nid)
+    old_id = neg.get("replaces")
+    if not old_id or neg.get("replaced_done"):
+        return []
+    neg["replaced_done"] = True
+    store.save(neg)
+    old = _load(store, old_id)
+    if old["status"] != "CONFIRMED":
+        return []
+    old["status"], old["fail_reason"], old["cancelled_by"] = "CANCELLED", "rescheduled", "user"
+    old["cancel_acted"] = {"user": False, "provider": False}
+    store.save(old)
+    common = dict(service=old["service"], slot=old["confirmed_slot"], remove_event=True, **_search(cfg, old))
+    return [_msg(old, "CANCEL_BOOKING", side="user", by=old["user"]["name"], **common),
+            _msg(old, "RESCHEDULED", side="user", by=old["user"]["name"], new_id=nid, **common)]
+
+
+def _search(cfg, neg):
+    """Where the agent looks for its own calendar event: the booked day plus a margin. `match` is what the event's
+    description must contain, so only THIS booking can be deleted, never a neighbour."""
+    slot = neg.get("confirmed_slot") or {}
+    margin = timedelta(hours=float(cfg.get("cancel_search_margin_hours") or 24))
+    return {"search_from": (_dt(slot["start"]) - margin).isoformat(), "search_to": (_dt(slot["end"]) + margin).isoformat(),
+            "match": neg["negotiation_id"]}
+
+
+def cancel_booking(store, cfg, nid, by_id):
+    """EITHER side cancels a booking. The same call is made by the other side's agent when it is told ("please remove it"),
+    so it is idempotent: the first call cancels, later calls only report what to delete from THAT agent's own calendar.
+    Returns remove_event (true: delete your own calendar event now) with search_from / search_to / match."""
+    neg = _load(store, nid)
+    by_id = str(by_id or "").strip()
+    side = "user" if by_id == neg["user"]["id"] else "provider" if by_id == neg["provider"]["id"] else None
+    if side is None:
+        raise ValueError("agent_id is not part of this negotiation")
+    other = "provider" if side == "user" else "user"
+    if neg["status"] == "CONFIRMED":
+        neg["status"], neg["fail_reason"], neg["cancelled_by"] = "CANCELLED", "booking cancelled", side
+        neg["cancel_acted"] = {side: True, other: False}
+        store.save(neg)
+        return _msg(neg, "CANCEL_BOOKING", side=side, by=neg[side]["name"], service=neg["service"],
+                    slot=neg["confirmed_slot"], remove_event=True, **_search(cfg, neg))
+    if neg["status"] == "CANCELLED" and neg.get("cancelled_by"):
+        acted = neg.setdefault("cancel_acted", {})
+        first = not acted.get(side)
+        acted[side] = True
+        store.save(neg)
+        return _msg(neg, "REMOVED", side=side, by=neg[neg["cancelled_by"]]["name"], service=neg["service"],
+                    slot=neg["confirmed_slot"], remove_event=True, already_removed=not first, **_search(cfg, neg))
+    if neg["status"] in ("OPEN", "ACCEPTED"):  # not booked yet: nothing is in any calendar
+        neg["status"], neg["fail_reason"] = "CANCELLED", "cancelled"
+        store.save(neg)
+        return _msg(neg, "CANCELLED", side=side, remove_event=False)
+    return _msg(neg, "NO_BOOKING", remove_event=False)
+
+
+def bookings(store, cfg, person_id, now):
+    """The upcoming confirmed bookings of one person, as user or as provider, soonest first (so an agent can find the id)."""
+    pid = str(person_id or "").strip()
+    if not pid:
+        raise ValueError("agent_id is required")
+    out = []
+    for neg in store.recent(int(cfg.get("bookings_scan_limit") or 200)):
+        if neg["status"] != "CONFIRMED" or pid not in (neg["user"]["id"], neg["provider"]["id"]):
+            continue
+        slot = neg["confirmed_slot"]
+        if _dt(slot["end"]) < now:
+            continue
+        other = neg["provider"] if pid == neg["user"]["id"] else neg["user"]
+        out.append({"negotiation_id": neg["negotiation_id"], "service": neg["service"], "with": other["name"],
+                    "weekday": _dt(slot["start"]).strftime("%A"), "slot": norm_slot(slot)["label"], "start": slot["start"]})
+    out.sort(key=lambda b: b["start"])
+    return {"type": "BOOKINGS", "agent_id": pid, "count": len(out), "bookings": out}
 
 
 def cancel(store, nid):

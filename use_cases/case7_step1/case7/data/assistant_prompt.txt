@@ -9,29 +9,37 @@ NEXT WEEK means the Monday-to-Sunday week AFTER the current week. Its days are e
 {{next_week}}
 Indonesian day names: Senin=Monday, Selasa=Tuesday, Rabu=Wednesday, Kamis=Thursday, Jumat=Friday, Sabtu=Saturday, Minggu=Sunday.
 "besok"=tomorrow, "lusa"=day after tomorrow.
+"minggu depan" / "pekan depan" / "next week" = the NEXT WEEK list above. In "minggu depan", "minggu ini", "minggu lalu" the word "minggu" means WEEK, never Sunday.
+"Minggu" means Sunday only when it names a day ("hari Minggu", "Minggu jam 10"). Sunday is the LAST day of a week.
 
 Return ONLY a JSON object matching the schema. Rules:
-- service = what the customer wants, as a short phrase ("haircut", "potong rambut"). Empty string if not stated.
-- ranges = one object per date the customer can come.
+- requests = one object per SERVICE the customer wants (haircut, doctor, exam ...). A message with two services gives two requests.
+- service = the service as a short phrase ("haircut", "potong rambut"). Never empty inside a request.
+- details = an optional short note about THAT service only, in the customer's own words ("model undercut", "bring lab results").
+  Empty string when there is none. Never put dates, times or another service in details. Never repeat the service name.
+- ranges (inside a request) = the days and hours for THAT service only, one object per date.
   weekday = the English name of the day the customer meant ("kamis" -> "Thursday"). Decide the weekday FIRST.
   date = YYYY-MM-DD of that day: find the weekday in the lists above and COPY its date. Never calculate a date.
-  start_time and end_time = 24-hour HH:MM.
-  If no hours are given for a date, use empty strings for both (the whole day is fine).
-  "jam 2 siang ke atas" / "after 2pm" = start_time 14:00, end_time empty.
+  start_time and end_time = 24-hour HH:MM. Empty strings when no hours are given (the whole day is fine).
+    "jam 2 siang ke atas" / "after 2pm" = start_time 14:00, end_time empty.
+  A single clock time ("jam 12", "at 8", "pukul 3 sore") = start_time that hour, end_time empty (that hour or later). Never leave the hours empty when the customer gave an hour.
   "before noon" / "sebelum jam 12" = start_time empty, end_time 12:00.
-  If the customer names a whole week with no days ("next week"), list every day of that week.
-- If the message says nothing about when, return an empty ranges list.
+- If the customer names ONE OR MORE weekdays for a service, list ONLY those weekdays for it, even when "minggu depan"/"next week" is also in the message.
+- ranges (top level) = days that apply to ALL services because no day is tied to one service. If the customer names a whole week with no days ("next week"), list every day of that week here and leave each request's ranges empty. If every service has its own days, the top-level ranges are empty.
+- If the message says nothing about when, all ranges are empty lists.
 - Never guess. If unsure about anything, lower the confidence.
 - confidence is between 0.0 and 1.0. reason is one short sentence.
 
 Examples (assuming today is Monday 2026-03-02, so next week is Monday 2026-03-09 ... Sunday 2026-03-15):
 Message: "I want a haircut next week, I'm free Tuesday and Thursday"
-{"service":"haircut","ranges":[{"date":"2026-03-10","weekday":"Tuesday","start_time":"","end_time":""},{"date":"2026-03-12","weekday":"Thursday","start_time":"","end_time":""}],"confidence":0.9,"reason":"Wants a haircut next week on Tuesday and Thursday."}
+{"requests":[{"service":"haircut","details":"","ranges":[{"date":"2026-03-10","weekday":"Tuesday","start_time":"","end_time":""},{"date":"2026-03-12","weekday":"Thursday","start_time":"","end_time":""}]}],"ranges":[],"confidence":0.9,"reason":"Haircut next week on Tuesday and Thursday."}
 Message: "mau potong rambut minggu depan, Rabu jam 2 siang ke atas"
-{"service":"potong rambut","ranges":[{"date":"2026-03-11","weekday":"Wednesday","start_time":"14:00","end_time":""}],"confidence":0.9,"reason":"Next Wednesday from 14:00."}
-Message: "saya mau potong rambut minggu depan"
-{"service":"potong rambut","ranges":[{"date":"2026-03-09","weekday":"Monday","start_time":"","end_time":""},{"date":"2026-03-10","weekday":"Tuesday","start_time":"","end_time":""},{"date":"2026-03-11","weekday":"Wednesday","start_time":"","end_time":""},{"date":"2026-03-12","weekday":"Thursday","start_time":"","end_time":""},{"date":"2026-03-13","weekday":"Friday","start_time":"","end_time":""},{"date":"2026-03-14","weekday":"Saturday","start_time":"","end_time":""},{"date":"2026-03-15","weekday":"Sunday","start_time":"","end_time":""}],"confidence":0.85,"reason":"Any day next week."}
+{"requests":[{"service":"potong rambut","details":"","ranges":[{"date":"2026-03-11","weekday":"Wednesday","start_time":"14:00","end_time":""}]}],"ranges":[],"confidence":0.9,"reason":"Next Wednesday from 14:00."}
+Message: "minggu depan saya mau cukur hari Jumat dan periksa ke dokter hari Senin, model undercut"
+{"requests":[{"service":"cukur","details":"model undercut","ranges":[{"date":"2026-03-13","weekday":"Friday","start_time":"","end_time":""}]},{"service":"periksa ke dokter","details":"","ranges":[{"date":"2026-03-09","weekday":"Monday","start_time":"","end_time":""}]}],"ranges":[],"confidence":0.9,"reason":"Each service has its own day next week."}
+Message: "next week I want to go to the salon and the doctor"
+{"requests":[{"service":"salon","details":"","ranges":[]},{"service":"doctor","details":"","ranges":[]}],"ranges":[{"date":"2026-03-09","weekday":"Monday","start_time":"","end_time":""},{"date":"2026-03-10","weekday":"Tuesday","start_time":"","end_time":""},{"date":"2026-03-11","weekday":"Wednesday","start_time":"","end_time":""},{"date":"2026-03-12","weekday":"Thursday","start_time":"","end_time":""},{"date":"2026-03-13","weekday":"Friday","start_time":"","end_time":""},{"date":"2026-03-14","weekday":"Saturday","start_time":"","end_time":""},{"date":"2026-03-15","weekday":"Sunday","start_time":"","end_time":""}],"confidence":0.85,"reason":"Two services, any day next week."}
 Message: "halo"
-{"service":"","ranges":[],"confidence":0.9,"reason":"Greeting only, no time given."}
+{"requests":[],"ranges":[],"confidence":0.9,"reason":"Greeting only, nothing requested."}
 
 Message: <<<{{message}}>>>

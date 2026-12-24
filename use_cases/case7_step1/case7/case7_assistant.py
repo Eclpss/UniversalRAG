@@ -21,13 +21,23 @@ _RANGE_SCHEMA = {"type": "array", "items": {
     "required": ["date", "weekday", "start_time", "end_time"]}}
 
 
+def clean_details(raw, service="", max_chars=None):
+    """The model's optional short note about ONE service ("model undercut"). Code keeps it short and plain: one line,
+    no longer than details_max_chars, and never just the service name again."""
+    text = " ".join(str(raw or "").split())
+    limit = int(max_chars or 120)
+    if text.lower() == str(service or "").strip().lower():
+        return ""
+    return text[:limit].rstrip()
+
+
 def build_schema():
     return {
         "type": "object",
         "properties": {
             "requests": {"type": "array", "items": {
                 "type": "object",
-                "properties": {"service": {"type": "string"}, "ranges": _RANGE_SCHEMA},
+                "properties": {"service": {"type": "string"}, "details": {"type": "string"}, "ranges": _RANGE_SCHEMA},
                 "required": ["service", "ranges"]}},
             "ranges": _RANGE_SCHEMA,
             "confidence": {"type": "number"},

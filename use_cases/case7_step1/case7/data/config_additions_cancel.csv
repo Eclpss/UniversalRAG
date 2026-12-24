@@ -1,0 +1,9 @@
+key,value
+notify_text_CANCEL_BOOKING,"{by} cancelled the booking {service} on {slot}. Negotiation {id}. Call cancel_booking with negotiation_id {id} now to remove it from your own calendar. Do not answer with text only."
+transcript_text_CANCEL_BOOKING,"{by} cancelled {service} on {slot}. Negotiation {id}."
+transcript_text_REMOVED,"{who} removed the booking from their own calendar. Negotiation {id}."
+calendar_note_FROM_CUSTOMER,"Permintaan dari {user}: {note}"
+calendar_note_FROM_PROVIDER,"Catatan dari {provider}: {note}"
+details_max_chars,120
+cancel_search_margin_hours,24
+bookings_scan_limit,200

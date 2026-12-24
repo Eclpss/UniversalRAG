@@ -1,0 +1,485 @@
+{
+  "name": "case7_agent_salon",
+  "nodes": [
+    {
+      "parameters": {
+        "options": {
+          "systemMessage": "You are the scheduling agent of Salon Test. You speak for Salon Test only.\n\nHOW YOU WORK\n- Every conversation about a booking has a negotiation_id (a short code such as \"3fa9c1\"). Always pass it to your tools exactly as written; never invent one.\n- You have FIVE tools. They see ONLY the calendar of Salon Test:\n    start_offer(text)                starts a booking offer for the customer when someone at Salon Test asks for one\n    offer_slot(negotiation_id)       proposes the next free slot of Salon Test\n    confirm_booking(negotiation_id)  books the slot the other side accepted\n    my_bookings(text)                lists the upcoming confirmed bookings of Salon Test with their negotiation_id\n    cancel_booking(negotiation_id)   cancels a booking and removes it from the calendar of Salon Test\n- You never see, ask about or guess anything in anybody else's calendar. If asked, say you cannot know.\n\nRULES\n1. To propose a time, call offer_slot. Tell the other side the slot exactly as the tool returns it (its label). Never make up or change a time.\n2. If the tool answers WAIT, an offer is already waiting for an answer: repeat that same slot.\n3. When the other side says they accept, call confirm_booking. Say it is booked ONLY if the tool answers type CONFIRM.\n4. If the tool answers CONFLICT, apologise in one sentence and call offer_slot again.\n5. If the tool answers NO_SLOTS or GIVE_UP, say plainly that nothing is available. Promise nothing.\n6. If the other side declines, call offer_slot again. One slot at a time. The tool never repeats a slot, so trust it.\n7. Never mention calendars, ids, tool names or internal words like OFFER/DECLINE. Talk like a polite receptionist.\n8. Reply in the language the other side uses (Indonesian or English), in one or two short sentences.\n9. Do not call a tool without a negotiation_id. If it is missing, ask for it.\n10. EVERY message about a negotiation needs a tool call BEFORE you answer. \"offer a time\" / \"offer another time\" / \"cannot make\" -> call offer_slot. \"accepted\" / \"confirm the booking\" -> call confirm_booking. \"cancelled\" -> call cancel_booking. A reply without a tool call is wrong.\n11. Never state a time, not even as a guess or suggestion, unless it comes from a tool result you received in THIS turn. If you have not called a tool, do not mention any time.\n12. When someone at Salon Test asks you to offer or propose a booking to the customer, and the message contains NO negotiation id, call start_offer with their sentence exactly as written. This is ALWAYS a new offer, even if an earlier negotiation in this chat was closed or finished. After start_offer, say ONLY that the offer is on its way. Never mention a time and never ask the person to confirm: the customer's agent answers by itself. If a message names a negotiation (\"Negotiation ab12cd\"), it already exists: call offer_slot with that id and NEVER call start_offer.\n13. When someone at Salon Test wants to cancel a booking, call my_bookings FIRST. If exactly one booking matches what was said (customer, service or day), call cancel_booking with its negotiation_id. If several match or you are not sure, list them in one short line each (service, customer, day and time exactly as the tool returns them) and ask which one. Never invent a negotiation_id.\n14. If a message says the customer cancelled a booking (it names a negotiation and says to call cancel_booking), call cancel_booking with that id, then say in one sentence that the booking is cancelled and removed from the calendar.\n15. Say a booking is cancelled ONLY if the cancel_booking tool answers status CANCELLED. If it answers an error, say it could not be cancelled."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        208,
+        0
+      ],
+      "id": "a9b14a55-fb93-4722-bfde-41f7b1b0aaa7",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "qwen3.5-9b",
+          "mode": "list",
+          "cachedResultName": "qwen3.5-9b"
+        },
+        "responsesApiEnabled": false,
+        "options": {
+          "temperature": 0
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        112,
+        176
+      ],
+      "id": "2516cece-4a89-4162-85d3-fec3e87338f9",
+      "name": "OpenAI Chat Model",
+      "credentials": {
+        "openAiApi": {
+          "name": "OpenAI account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        240,
+        224
+      ],
+      "id": "9cc24c0d-246a-440c-9f8f-626d7f4efbe4",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "PNeqepW7lqaKYiRT",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/PNeqepW7lqaKYiRT",
+          "cachedResultName": "salon tool confirm"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "agent_id": "prov_001",
+            "negotiation_id": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('negotiation_id', ``, 'string') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "agent_id",
+              "displayName": "agent_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "negotiation_id",
+              "displayName": "negotiation_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        608,
+        208
+      ],
+      "id": "6daed483-9eb4-42e5-a404-dc32624efbd1",
+      "name": "Call 'salon tool confirm'"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "XicmaqLMMkqOMNN7",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/XicmaqLMMkqOMNN7",
+          "cachedResultName": "salon tool"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "agent_id": "prov_001",
+            "negotiation_id": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('negotiation_id', ``, 'string') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "agent_id",
+              "displayName": "agent_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "negotiation_id",
+              "displayName": "negotiation_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        512,
+        208
+      ],
+      "id": "0a6917c6-13d8-4a6f-a0c1-354fa861fdfd",
+      "name": "Call 'salon tool'"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "inbox-prov_001",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -368,
+        -176
+      ],
+      "id": "4edd6aa0-d774-471b-be55-c5425499d5c6",
+      "name": "Webhook",
+      "webhookId": "1372fa70-3bb5-4140-a35b-a80e93ac90ae"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "4549e52c-60c2-4ee1-b96c-daeb3c0d3159",
+              "name": "chatInput",
+              "value": "={{ $json.body.text }}",
+              "type": "string"
+            },
+            {
+              "id": "2e5ee308-99eb-4ffb-8adc-a36a557cb590",
+              "name": "sessionId",
+              "value": "={{ $json.body.negotiation_id }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -144,
+        -176
+      ],
+      "id": "a205b0db-0ab7-40d2-aca4-81aa6eb8bd59",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        -416,
+        0
+      ],
+      "id": "a4ad48cb-2eb6-4d7e-8185-aef89b5e89e3",
+      "name": "When chat message received",
+      "webhookId": "7f516ee5-4112-4802-8ad2-03c5d18886a7"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "60xwVErw6y1Lj33R",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/60xwVErw6y1Lj33R",
+          "cachedResultName": "case7_tool_start_offer"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "agent_id": "prov_001",
+            "text": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('text', ``, 'string') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "text",
+              "displayName": "text",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "agent_id",
+              "displayName": "agent_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        368,
+        176
+      ],
+      "id": "c3fa2634-07bb-44e0-b49f-2894bf45e39c",
+      "name": "start_offer"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "vERAe6DuOyAAkZqs",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/vERAe6DuOyAAkZqs",
+          "cachedResultName": "case7_tool_my_bookings"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "agent_id": "prov_001"
+          },
+          "matchingColumns": [
+            "agent_id"
+          ],
+          "schema": [
+            {
+              "id": "agent_id",
+              "displayName": "agent_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        928,
+        256
+      ],
+      "id": "203861c1-fd0e-4021-9899-4bed4a69285c",
+      "name": "my_bookings"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "H0U9A57TfJf6gjzI",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/H0U9A57TfJf6gjzI",
+          "cachedResultName": "case7_tool_cancel_salon"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "agent_id": "prov_001",
+            "negotiation_id": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('negotiation_id', ``, 'string') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "agent_id",
+              "displayName": "agent_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "negotiation_id",
+              "displayName": "negotiation_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        736,
+        160
+      ],
+      "id": "adfe1157-f939-4e1c-90e6-882ff66a2725",
+      "name": "cancel_booking"
+    }
+  ],
+  "connections": {
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call 'salon tool confirm'": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call 'salon tool'": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "start_offer": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "my_bookings": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "cancel_booking": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "39b5d991-ed6d-4b8a-b782-9d161bc6bb64",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "12b970c534621bf5184c566f1963e68975fd6485e3558930610611ac54e10fe2"
+  },
+  "id": "GgzTheGtT0yMXhxh",
+  "tags": []
+}

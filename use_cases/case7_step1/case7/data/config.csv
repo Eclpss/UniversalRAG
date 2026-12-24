@@ -79,3 +79,22 @@ notify_text_PROVIDER_START,"You are starting a booking offer for {user} ({servic
 transcript_text_PROVIDER_START,"{provider} wants to offer {service} to {user}. Negotiation {id}."
 
 next_week_phrases,minggu depan|next week|pekan depan
+notify_text_CANCEL_BOOKING,"{by} cancelled the booking {service} on {slot}. Negotiation {id}. Call cancel_booking with negotiation_id {id} now to remove it from your own calendar. Do not answer with text only."
+transcript_text_CANCEL_BOOKING,"{by} cancelled {service} on {slot}. Negotiation {id}."
+transcript_text_REMOVED,"{who} removed the booking from their own calendar. Negotiation {id}."
+calendar_note_FROM_CUSTOMER,"Permintaan dari {user}: {note}"
+calendar_note_FROM_PROVIDER,"Catatan dari {provider}: {note}"
+details_max_chars,120
+cancel_search_margin_hours,24
+bookings_scan_limit,200
+weekday_names_0,senin|monday
+weekday_names_1,selasa|tuesday
+weekday_names_2,rabu|wednesday
+weekday_names_3,kamis|thursday
+weekday_names_4,jumat|jum'at|friday
+weekday_names_5,sabtu|saturday
+weekday_names_6,minggu|ahad|sunday
+weekday_name_followers,depan|ini|lalu|kemarin|yang|sebelumnya|berikutnya
+reschedule_text,"{service} {text}"
+notify_text_RESCHEDULED,"The booking {service} on {slot} was replaced by a new one. Negotiation {id} is cancelled. Call cancel_booking with negotiation_id {id} now to remove the old one from your own calendar. Do not answer with text only."
+transcript_text_RESCHEDULED,"The booking {service} on {slot} was replaced by a new time. Negotiation {id} is cancelled."

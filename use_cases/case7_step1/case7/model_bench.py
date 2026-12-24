@@ -24,10 +24,25 @@ tomorrow = (now + timedelta(days=1)).date().isoformat()
 CORR = []  # dates the weekday check had to fix in the current case (the service does the same fix)
 
 
+def _week_words():
+    """next_week_phrases from the config files (the service reads the same key from the database)."""
+    import csv
+    for name in ("config.local.csv", "config.csv", "config_additions_week.csv"):
+        p = DATA / name
+        if p.exists():
+            for r in csv.reader(open(p, encoding="utf-8")):
+                if len(r) >= 2 and r[0].strip() == "next_week_phrases":
+                    return [w.strip() for w in r[1].split("|") if w.strip()]
+    return ["minggu depan", "next week", "pekan depan"]
+
+
+WEEK = _week_words()
+
+
 def booking(text):
     o = case7_llm.call(B.render_prompt((DATA / "booking_prompt.txt").read_text(encoding="utf-8"), now, TZ, text),
                        B.build_schema(), env)
-    o["ranges"] = B.apply_weekday_fix(o.get("ranges"), CORR)
+    o["ranges"] = B.apply_week_fix(B.apply_weekday_fix(o.get("ranges"), CORR), text, now, WEEK, CORR)
     return o
 
 
@@ -36,7 +51,7 @@ def assistant(text):
                        AS.build_schema(), env)
     o["ranges"] = B.apply_weekday_fix(o.get("ranges"), CORR)
     for r in o.get("requests", []):
-        r["ranges"] = B.apply_weekday_fix(r.get("ranges"), CORR)
+        r["ranges"] = B.apply_week_fix(B.apply_weekday_fix(r.get("ranges"), CORR), text, now, WEEK, CORR)
     return o
 
 

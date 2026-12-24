@@ -9,6 +9,8 @@ NEXT WEEK means the Monday-to-Sunday week AFTER the current week. Its days are e
 {{next_week}}
 Indonesian day names: Senin=Monday, Selasa=Tuesday, Rabu=Wednesday, Kamis=Thursday, Jumat=Friday, Sabtu=Saturday, Minggu=Sunday.
 "besok"=tomorrow, "lusa"=day after tomorrow.
+"minggu depan" / "pekan depan" / "next week" = the NEXT WEEK list above. In "minggu depan", "minggu ini", "minggu lalu" the word "minggu" means WEEK, never Sunday.
+"Minggu" means Sunday only when it names a day ("hari Minggu", "Minggu jam 10"). Sunday is the LAST day of a week.
 
 Return ONLY a JSON object matching the schema. Rules:
 - service = what the customer wants, as a short phrase ("haircut", "potong rambut"). Empty string if not stated.

@@ -18,7 +18,7 @@ import case7_negotiation as NG
 
 ASYNC = True  # tests set this to False
 OPEN_STORE = None  # set by the service: a function returning a context manager that yields a negotiation store
-WATCHED = {"STARTED", "OFFER", "ACCEPT", "DECLINE", "CONFLICT", "CONFIRM"}  # messages that must lead to a reply
+WATCHED = {"STARTED", "OFFER", "ACCEPT", "DECLINE", "CONFLICT", "CONFIRM", "CANCEL_BOOKING", "RESCHEDULED"}  # messages that must lead to a reply
 
 
 def configure(open_store):
@@ -37,25 +37,35 @@ ROUTES = {"STARTED": ("provider", "REQUEST"), "OFFER": ("user", "OFFER"), "ACCEP
           "NO_SLOTS": ("user", "GIVE_UP"), "GIVE_UP": ("user", "GIVE_UP")}
 
 
+def _vars(neg, msg, side=None):
+    slot = msg.get("slot")
+    return dict(id=neg["negotiation_id"], user=neg["user"]["name"], provider=neg["provider"]["name"],
+                service=neg.get("service") or "", slot=NG.norm_slot(slot)["label"] if slot else "",
+                by=msg.get("by", ""), who=neg[side]["name"] if side else "")
+
+
 def build(cfg, msg, neg):
     """-> (inbox url, payload) or None when this message is not delivered."""
     t = msg.get("type")
-    if t not in ROUTES or not cfg.get("agent_inbox_url"):
+    if (t not in ROUTES and t not in ("CANCEL_BOOKING", "RESCHEDULED")) or not cfg.get("agent_inbox_url"):
         return None
     if t == "CONFIRM" and msg.get("already_confirmed"):
         return None  # a retry, nothing new
-    side, key = ROUTES[t]
+    if t == "CANCEL_BOOKING":  # told to the OTHER side than the one that cancelled
+        side, key = ("provider" if msg.get("side") == "user" else "user"), "CANCEL_BOOKING"
+    elif t == "RESCHEDULED":  # told to the customer's OWN agent: remove the old event from your own calendar
+        side, key = "user", "RESCHEDULED"
+    else:
+        side, key = ROUTES[t]
     if t == "STARTED" and msg.get("initiator") != "user":
         key = "PROVIDER_START"  # the provider began: its own agent is told to make the first offer
     template = cfg.get(f"notify_text_{key}")
     if not template:
         return None
     target = neg[side]
-    slot = msg.get("slot")
-    text = L.render(template, id=neg["negotiation_id"], user=neg["user"]["name"], provider=neg["provider"]["name"],
-                    service=neg.get("service") or "", slot=NG.norm_slot(slot)["label"] if slot else "")
+    text = L.render(template, **_vars(neg, msg, side))
     url = L.render(cfg["agent_inbox_url"], person_id=target["id"])
-    return url, {"to": target["id"], "negotiation_id": neg["negotiation_id"], "type": t, "text": text}
+    return url, {"to": target["id"], "side": side, "negotiation_id": neg["negotiation_id"], "type": t, "text": text}
 
 
 def entry(cfg, msg, neg):
@@ -65,6 +75,12 @@ def entry(cfg, msg, neg):
         side, key, other = "user", "transcript_text_DONE", None
     elif t == "STARTED" and msg.get("initiator") != "user":
         side, key, other = "provider", "transcript_text_PROVIDER_START", "user"
+    elif t == "CANCEL_BOOKING":
+        side, key, other = msg["side"], "transcript_text_CANCEL_BOOKING", ("provider" if msg["side"] == "user" else "user")
+    elif t == "RESCHEDULED":
+        side, key, other = "user", "transcript_text_RESCHEDULED", None
+    elif t == "REMOVED" and not msg.get("already_removed"):
+        side, key, other = msg["side"], "transcript_text_REMOVED", None
     elif t in ROUTES and not (t == "CONFIRM" and msg.get("already_confirmed")):
         to, k = ROUTES[t]
         side, key, other = ("provider" if to == "user" else "user"), f"notify_text_{k}", to
@@ -73,9 +89,7 @@ def entry(cfg, msg, neg):
     template = cfg.get(key)
     if not template:
         return None
-    slot = msg.get("slot")
-    text = L.render(template, id=neg["negotiation_id"], user=neg["user"]["name"], provider=neg["provider"]["name"],
-                    service=neg.get("service") or "", slot=NG.norm_slot(slot)["label"] if slot else "")
+    text = L.render(template, **_vars(neg, msg, side))
     tz = cfg.get("timezone")
     now = datetime.now(ZoneInfo(tz)) if tz else datetime.now()
     return {"at": now.isoformat(timespec="seconds"), "type": t, "side": side,
@@ -150,7 +164,10 @@ def _check(cfg, url, payload, timeout, snap, attempt):
         nid = payload["negotiation_id"]
         with OPEN_STORE() as store:
             neg = store.get(nid)
-            if (not neg or neg["status"] in ("FAILED", "CANCELLED") or neg.get("user_event_written")
+            if payload.get("type") in ("CANCEL_BOOKING", "RESCHEDULED"):  # done when THAT agent has removed its own calendar event
+                if not neg or (neg.get("cancel_acted") or {}).get(payload.get("side")):
+                    return
+            elif (not neg or neg["status"] in ("FAILED", "CANCELLED") or neg.get("user_event_written")
                     or len(neg.get("log", [])) > snap):
                 return  # it moved on (or ended): nothing to do
             max_retries = int(cfg.get("notify_max_retries") or 0)

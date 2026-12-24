@@ -43,10 +43,10 @@ def load_people(session, cfg):
         session.run(
             """MERGE (x:Person {person_id:$pid})
                SET x.name=$name, x.role=$role, x.phone=$phone,
-                   x.calendar_id=$cal, x.tenant=$tenant""",
+                   x.calendar_id=$cal, x.tenant=$tenant, x.note=$note""",
             pid=pid, name=p["name"].strip(), role=p["role"].strip(),
             phone=normalize_phone(p["phone"], cc),
-            cal=p["calendar_id"].strip(), tenant=p["tenant"].strip())
+            cal=p["calendar_id"].strip(), tenant=p["tenant"].strip(), note=(p.get("note") or "").strip())
         for raw in [p["name"]] + split_list(p["aliases"]):
             norm = normalize_alias(raw, honorifics)
             if norm:

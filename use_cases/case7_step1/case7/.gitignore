@@ -7,3 +7,4 @@ __pycache__/
 # private data: copy the *.example.csv, fill it in locally
 data/people.csv
 data/config.local.csv
+prompts_out/

@@ -1,0 +1,229 @@
+{
+  "name": "case7_tool_answer_offer",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "agent_id"
+            },
+            {
+              "name": "negotiation_id"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -256,
+        -16
+      ],
+      "id": "c1fa9c54-1e04-4be8-aec6-343d544efaa8",
+      "name": "Trigger"
+    },
+    {
+      "parameters": {
+        "url": "=http://host.docker.internal:5001/api/person/{{ $json.agent_id }}/calendar",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -48,
+        -16
+      ],
+      "id": "540f4657-4efc-43d6-8bba-0eb5b1db7936",
+      "name": "Me"
+    },
+    {
+      "parameters": {
+        "url": "=http://host.docker.internal:5001/api/neg/state/{{ $('Trigger').first().json.negotiation_id }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        160,
+        -16
+      ],
+      "id": "f0b6e93d-8eba-469c-90ad-4f0e005ae9be",
+      "name": "State"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "tNDeOgXzVFNlC3h1",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/tNDeOgXzVFNlC3h1",
+          "cachedResultName": "case7provider"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "calendar_id": "={{ $('Me').first().json.calendar_id }}",
+            "start": "={{ $('State').first().json.window.start }}",
+            "end": "={{ $('State').first().json.window.end }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "calendar_id",
+              "displayName": "calendar_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "start",
+              "displayName": "start",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "end",
+              "displayName": "end",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        368,
+        -16
+      ],
+      "id": "ffab66e1-fd7f-4500-a4a5-c8a90fceee60",
+      "name": "Call 'case7provider'"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "cbf2451f-80e8-47f5-95f1-15a84b9b4b4d",
+              "name": "result",
+              "value": "={{ JSON.stringify({ type: $json.type, slot: $json.slot ? $json.slot.label : null }) }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        800,
+        48
+      ],
+      "id": "15cdb884-69a8-4140-a167-38eba37160fb",
+      "name": "Reply"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:5001/api/neg/respond",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ negotiation_id: $('Trigger').first().json.negotiation_id, slots: $json.slots }) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        592,
+        -16
+      ],
+      "id": "02836188-d28b-44eb-bf58-0be2d3c2c3b7",
+      "name": "Respond",
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Trigger": {
+      "main": [
+        [
+          {
+            "node": "Me",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Me": {
+      "main": [
+        [
+          {
+            "node": "State",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "State": {
+      "main": [
+        [
+          {
+            "node": "Call 'case7provider'",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call 'case7provider'": {
+      "main": [
+        [
+          {
+            "node": "Respond",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Respond": {
+      "main": [
+        [
+          {
+            "node": "Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "97f2edc8-cefe-4299-aee4-0ee60015a81d",
+  "meta": {
+    "instanceId": "12b970c534621bf5184c566f1963e68975fd6485e3558930610611ac54e10fe2"
+  },
+  "id": "pvscAS1ABXEDB361",
+  "tags": []
+}

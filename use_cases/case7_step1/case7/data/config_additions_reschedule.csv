@@ -1,0 +1,4 @@
+key,value
+reschedule_text,"{service} {text}"
+notify_text_RESCHEDULED,"The booking {service} on {slot} was replaced by a new one. Negotiation {id} is cancelled. Call cancel_booking with negotiation_id {id} now to remove the old one from your own calendar. Do not answer with text only."
+transcript_text_RESCHEDULED,"The booking {service} on {slot} was replaced by a new time. Negotiation {id} is cancelled."

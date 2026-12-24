@@ -21,8 +21,8 @@ def build_schema():
             "service": {"type": "string"},
             "ranges": {"type": "array", "items": {
                 "type": "object",
-                "properties": {"date": {"type": "string"},
-                               "weekday": {"type": "string"},
+                "properties": {"weekday": {"type": "string"},
+                               "date": {"type": "string"},
                                "start_time": {"type": "string"},
                                "end_time": {"type": "string"}},
                 "required": ["date", "weekday", "start_time", "end_time"]}},
@@ -120,6 +120,66 @@ def apply_week_fix(ranges, message, now, phrases, corrections=None):
                                     "reason": "next week"})
             r["date"] = fixed.isoformat()
         out.append(r)
+    return out
+
+
+def message_weekdays(message, names, followers):
+    """Weekdays the CUSTOMER wrote, as numbers (0=Monday ... 6=Sunday), in the order written.
+    `names` = {number: [words]} and `followers` = words that turn a day-name into something else, both from config.
+    ("minggu" is Sunday AND "week": "minggu depan" / "minggu ini" is a week, so a name followed by a follower is skipped.)"""
+    word_to_day = {str(w).strip().lower(): int(n) for n, ws in (names or {}).items() for w in ws if str(w).strip()}
+    follow = {str(w).strip().lower() for w in followers or [] if str(w).strip()}
+    tokens = re.findall(r"[\w']+", str(message or "").lower())
+    found = []
+    for i, t in enumerate(tokens):
+        if t in word_to_day and not (i + 1 < len(tokens) and tokens[i + 1] in follow):
+            if word_to_day[t] not in found:
+                found.append(word_to_day[t])
+    return found
+
+
+def apply_named_weekdays(ranges, message, now, names, followers, phrases, corrections=None):
+    """The words of the customer beat the model's weekday. If the message names weekdays, every range must be
+    on one of them. One named day: a wrong range is moved to that day. Several named days: a wrong range is
+    dropped (and if nothing is left, one range per named day is made). The week is next week when the message
+    says so (phrases from config), else the next time that day comes. Hours are kept. No names in config or none
+    in the message: nothing changes."""
+    named = message_weekdays(message, names, followers)
+    ranges = [dict(r) for r in ranges or [] if isinstance(r, dict)]
+    if not named or not ranges:
+        return ranges
+    text = str(message or "").lower()
+    next_week = any(str(p).strip().lower() in text for p in phrases or [] if str(p).strip())
+    monday = (now - timedelta(days=now.weekday())).date() + timedelta(days=7)
+
+    def where(wd):
+        if next_week:
+            return monday + timedelta(days=wd)
+        today = now.date()
+        return today + timedelta(days=(wd - today.weekday()) % 7)
+
+    out, dropped = [], []
+    for r in ranges:
+        try:
+            wd = date.fromisoformat(str(fix_weekday(r.get("date"), r.get("weekday")) or "").strip()).weekday()
+        except ValueError:
+            out.append(r)
+            continue
+        if wd in named:
+            out.append(r)
+        elif len(named) == 1:
+            fixed = where(named[0]).isoformat()
+            if corrections is not None:
+                corrections.append({"from": r.get("date"), "to": fixed, "weekday": r.get("weekday"), "reason": "named in message"})
+            r["date"] = fixed
+            r["weekday"] = ""
+            out.append(r)
+        else:
+            dropped.append(r)
+            if corrections is not None:
+                corrections.append({"from": r.get("date"), "to": None, "weekday": r.get("weekday"), "reason": "day not named in message"})
+    if dropped and not out:
+        out = [{"date": where(wd).isoformat(), "weekday": "", "start_time": "", "end_time": ""} for wd in named]
     return out
 
 

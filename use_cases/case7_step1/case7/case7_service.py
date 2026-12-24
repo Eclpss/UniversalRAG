@@ -55,7 +55,7 @@ def get_person(session, person_id):
     rec = session.run(
         """MATCH (p:Person {person_id:$id})
            RETURN p.person_id AS id, p.name AS name, p.role AS role,
-                  p.phone AS phone, p.calendar_id AS calendar_id""", id=person_id).single()
+                  p.phone AS phone, p.calendar_id AS calendar_id, p.note AS note""", id=person_id).single()
     return dict(rec) if rec else None
 
 
@@ -233,12 +233,12 @@ def resolve_provider(session, text, honorifics):
 
 
 @app.post("/api/assistant/plan")
-def api_assistant_plan():
+def api_assistant_plan(data=None):
     """Step 1 of the user's assistant. "next week I want to go to the salon and the doctor" ->
     one request per service, each matched to a provider, plus the list of calendars n8n must read
     (the user's own + every provider's). Nothing is booked here.
     Body: {"text": "...", "session_id": "...", "user_id": optional (else user_person_id from config)}"""
-    data = request.get_json(force=True)
+    data = data if data is not None else request.get_json(force=True)
     text = str(data.get("text") or "").strip()
     session_id = str(data.get("session_id") or "").strip()
     if not text:
@@ -283,7 +283,10 @@ def api_assistant_plan():
         honorifics = set(split_list(cfg.get("honorifics")))
         corrections = []
         week_words = split_list(cfg.get("next_week_phrases"))
-        glob, _ = AS.to_ranges(B.apply_week_fix(ex.get("ranges"), text, now, week_words, corrections),
+        day_names = {n: split_list(cfg.get(f"weekday_names_{n}")) for n in range(7)}
+        day_followers = split_list(cfg.get("weekday_name_followers"))
+        named = lambda rg: B.apply_named_weekdays(rg, text, now, day_names, day_followers, week_words, corrections)
+        glob, _ = AS.to_ranges(B.apply_week_fix(named(ex.get("ranges")), text, now, week_words, corrections),
                                tz, ws, we, now, corrections)
         requests, unresolved = [], []
         for r in raw:
@@ -296,10 +299,12 @@ def api_assistant_plan():
             if not provider:
                 unresolved.append(word)
                 continue
-            own, _ = AS.to_ranges(B.apply_week_fix(r.get("ranges"), text, now, week_words, corrections),
+            own, _ = AS.to_ranges(B.apply_week_fix(named(r.get("ranges")), text, now, week_words, corrections),
                                   tz, ws, we, now, corrections)
             requests.append({"service": word, "provider_id": provider["id"], "provider_name": provider["name"],
                              "calendar_id": provider.get("calendar_id") or L.need(cfg, "default_calendar_id"),
+                             "provider_note": str(provider.get("note") or ""),
+                             "details": AS.clean_details(r.get("details"), word, cfg.get("details_max_chars")),
                              "ranges": own})
     if not requests:
         return clarify(L.render(L.need(cfg, "reply_assistant_unresolved"), services=", ".join(unresolved)))
@@ -409,11 +414,25 @@ def api_neg_begin():
     USER first:     {"text": "minggu depan saya ingin cukur rambut kamis dan ke dokter rabu"}  (providers come from aliases)
     PROVIDER first: {"text": "tawarkan potong rambut minggu depan", "provider_id": "prov_001", "user_id": optional}
     Returns the negotiation ids, or the question to ask when the sentence is unclear."""
-    raw = api_assistant_plan()
+    body = request.get_json(force=True) or {}
+    replaces = str(body.get("replaces") or "").strip()
+    old = None
+    if replaces:  # RESCHEDULE: the service and provider come from the old booking, the text only says the new time
+        with driver.session() as s:
+            cfg = load_config(s)
+            try:
+                old = NG.reschedulable(NG.Neo4jNegotiationStore(s), replaces,
+                                       str(body.get("user_id") or "").strip() or L.need(cfg, "user_person_id"))
+            except ValueError as e:
+                return jsonify({"status": "error", "error": str(e)}), 400
+            body = {**body, "text": L.render(L.need(cfg, "reschedule_text"), service=old["service"], text=str(body.get("text") or ""))}
+    raw = api_assistant_plan(body)
     resp, code = raw if isinstance(raw, tuple) else (raw, raw.status_code)
     plan = resp.get_json()
     if code != 200 or plan.get("needs_clarification") or not plan.get("requests"):
         return resp, code
+    if old and (len(plan["requests"]) != 1 or plan["requests"][0]["provider_id"] != old["provider"]["id"]):
+        return jsonify({"status": "error", "error": "a reschedule must stay with the same provider and the same service"}), 400
     out = []
     initiator = "provider" if str((request.get_json(force=True) or {}).get("provider_id") or "").strip() else "user"
     with driver.session() as s:
@@ -423,8 +442,9 @@ def api_neg_begin():
             wishes = r["ranges"] or plan["ranges"]
             first, end_day, _ = B.query_window(wishes)
             msg = NG.start(store, cfg, initiator=initiator, user=plan["user"],
-                           provider={"id": r["provider_id"], "name": r["provider_name"], "calendar_id": r["calendar_id"]},
-                           service=r["service"], wishes=wishes,
+                           provider={"id": r["provider_id"], "name": r["provider_name"], "calendar_id": r["calendar_id"],
+                                     "note": r.get("provider_note", "")},
+                           service=r["service"], wishes=wishes, details=r.get("details", ""), replaces=replaces,
                            window={"start": first.isoformat(), "end": end_day.isoformat()})
             NT.after(store, cfg, msg)  # the provider's agent is told right away (its own inbox when it started)
             out.append({"negotiation_id": msg["negotiation_id"], "service": r["service"],
@@ -459,13 +479,43 @@ def api_neg_confirm():
 def api_neg_finalize():
     """USER side, after CONFIRM. Returns calendar_events for the user's own calendar."""
     d = request.get_json(force=True)
-    return _neg(lambda st, cfg: NG.user_finalize(st, cfg, d.get("negotiation_id")))
+
+    def run(st, cfg):
+        out = NG.user_finalize(st, cfg, d.get("negotiation_id"))
+        if out.get("type") == "DONE" and not out.get("already_done"):
+            for m in NG.replace_old(st, cfg, out["negotiation_id"]):  # a rescheduled booking: now the OLD one is cancelled
+                NT.after(st, cfg, m)
+        return out
+    return _neg(run)
 
 
 @app.post("/api/neg/cancel")
 def api_neg_cancel():
     d = request.get_json(force=True)
     return _neg(lambda st, cfg: NG.cancel(st, d.get("negotiation_id")))
+
+
+@app.post("/api/neg/cancel_booking")
+def api_neg_cancel_booking():
+    """EITHER side cancels a confirmed booking. Body: {"negotiation_id": "...", "agent_id": "usr_001" | "prov_001" | ...}
+    The other agent is told through its inbox and calls this same endpoint (idempotent). The answer says what to delete
+    from the caller's OWN calendar: remove_event, search_from, search_to, match (the id the event description must contain)."""
+    d = request.get_json(force=True)
+    return _neg(lambda st, cfg: NG.cancel_booking(st, cfg, d.get("negotiation_id"), d.get("agent_id")))
+
+
+@app.post("/api/neg/bookings")
+def api_neg_bookings():
+    """The upcoming confirmed bookings of one agent, so it can find the negotiation_id to cancel.
+    Body: {"agent_id": "usr_001" | "prov_001" | ..., "timestamp": optional}"""
+    d = request.get_json(force=True)
+    with driver.session() as s:
+        cfg = load_config(s)
+        try:
+            now = L.parse_ts(d.get("timestamp"), L.need(cfg, "timezone"))
+            return jsonify(NG.bookings(NG.Neo4jNegotiationStore(s), cfg, d.get("agent_id") or d.get("person_id"), now))
+        except (KeyError, ValueError, TypeError) as e:
+            return jsonify({"status": "error", "error": f"bad input: {e}"}), 400
 
 
 @app.get("/api/neg/state/<nid>")

@@ -99,6 +99,11 @@ Want to see a negotiation first, with no n8n, no Google and no model? Run `pytho
 
 Open http://localhost:5678 and create the owner account. Then follow [n8n/README.md](n8n/README.md): credentials (Google Calendar, LM Studio), importing the workflows, the few values to set, publishing.
 
+### Agent prompts
+Every agent (the user and each provider) has its own System Message in n8n. `n8n/prompts_example/` has ready examples (user, salon, doctor).
+For your own people: edit `data/people.csv`, run `python make_prompts.py`, and paste `prompts_out/<person_id>.txt` into the agent with that person_id.
+More providers: add a row to `people.csv`, run the script again, and make one more n8n agent (duplicate a provider workflow).
+
 ## Try it
 
 Open the **user agent**'s chat in n8n and write something like:
@@ -106,6 +111,12 @@ Open the **user agent**'s chat in n8n and write something like:
 > I want a haircut next Wednesday after 2pm
 
 Watch the conversation at **http://localhost:5001/transcript** (refreshes by itself). You should see: request, offer, accept or decline, confirm, and finally an event in both calendars. Busy at the offered time? The user's agent declines by itself and waits for the next offer.
+
+## Cancel a booking and add notes
+
+- Either side can cancel a confirmed booking ("batalkan potong rambut besok"). The agent calls `my_bookings`, picks the match and calls `cancel_booking`. The other agent is notified and removes the event from its own calendar. A provider never touches the customer's calendar and the reverse.
+- The event is found by the negotiation id written in its description, inside a small time window (`cancel_search_margin_hours`).
+- Notes: a customer can say "model undercut" in the request, and it appears in the provider's event. A provider's standing note (`note` column in `people.csv`) appears in the customer's event. Texts are in `data/config_additions_cancel.csv`.
 
 ## Add another provider
 
@@ -121,6 +132,7 @@ No Python change needed.
 |---|---|
 | Who exists, their calendars, aliases | `data/people.csv` |
 | Texts, round limit, retry timing, inbox URL, working hours | `data/config.csv` (then `python load_data.py`) |
+| A provider's standing note for customers (`note` column) | `data/people.csv` |
 | Private overrides (default calendar) | `data/config.local.csv` |
 | Model name, Neo4j password, ports | `.env` |
 | What each agent says and when it calls a tool | n8n System Message, from `data/user_agent_prompt.txt` and `data/provider_agent_prompt.txt` |
@@ -143,6 +155,7 @@ The only values fixed in n8n are an agent's own identity and its model name.
 | The provider agent says a negotiation is "closed", or asks you to confirm a time | The chat's memory still holds an old negotiation. Click **New chat** before each test. Provider agents only start new offers with `start_offer`. |
 | An agent books the wrong week | Dates are checked in code: weekday, and "next week" (phrases in `next_week_phrases` in `data/config.csv`). Add the phrase your users write. |
 | Neo4j login fails after you changed `NEO4J_PASSWORD` | The password is set only when the database is first created. Run `docker compose down -v` (this wipes Neo4j) and start again. |
+| Cancelled in the chat but the event is still in Google Calendar | The agent's `cancel_booking` tool workflow must read the agent's OWN calendar and the Filter must use the `match` value from the Cancel node. Check the tool execution in n8n. |
 | Changed `config.csv` or a prompt file, nothing happens | `python load_data.py`, then restart the service. n8n System Messages are edited in n8n. |
 
 ## Safety
